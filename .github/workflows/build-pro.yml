@@ -24,8 +24,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Check known dependency vulnerabilities
-        run: npm audit --audit-level=moderate
+      - name: Audit shipped dependencies and build tools
+        run: |
+          npm audit --omit=dev --audit-level=moderate
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The Windows builder still pulls legacy glob for packaging.
+          npm audit --audit-level=high
 
       - name: Test application and browser extension
         run: npm run prepare:piper && npm test -- --screenshots

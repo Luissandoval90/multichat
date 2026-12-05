@@ -55,6 +55,54 @@ test('Euler connection preserves chat, social events, gifts and audience counter
   assert.equal(f.timers.length, 0);
 });
 
+test('the final streak reuses the original image previously received for its gift ID', async () => {
+  const f = fixture();
+  await flush();
+  const user = { displayId: 'viewer' };
+  const giftDetails = { id: 5655n, giftType: 1, name: 'Rosa' };
+  f.client.emit('gift', {
+    user, repeatEnd: 0, giftDetails: { ...giftDetails, giftImage: { url: ['https://gifts.example/rosa.png'] } },
+  });
+  assert.equal(f.received.Gift, undefined);
+  f.client.emit('gift', { user, repeatEnd: 1, repeatCount: 4, giftDetails });
+  assert.equal(f.received.Gift[0].giftImageUrl, 'https://gifts.example/rosa.png');
+  assert.equal(f.received.Gift[0].repeatCount, 4);
+  f.client.emit('gift', { user, repeatEnd: 1, giftDetails: { ...giftDetails, id: 99n } });
+  assert.equal(f.received.Gift[1].giftImageUrl, null);
+  f.connection.disconnect();
+});
+
+test('a gift event with only an ID and streak counters resolves from the bundled catalogue', async () => {
+  const f = fixture();
+  await flush();
+  const event = { user: { displayId: 'viewer' }, giftId: 5655n, repeatCount: 4 };
+  f.client.emit('gift', { ...event, repeatEnd: 0 });
+  assert.equal(f.received.Gift, undefined, 'the local gift type identifies an unfinished streak');
+  f.client.emit('gift', { ...event, repeatEnd: 1 });
+  const rose = f.received.Gift[0];
+  assert.equal(rose.giftName, 'Rose');
+  assert.equal(rose.giftImageLocalId, '5655');
+  assert.equal(rose.giftImageUrl, null);
+  assert.equal(rose.diamondCount, 1);
+  assert.equal(rose.repeatCount, 4);
+  assert.equal(f.calls.length, 1, 'a gift must not make a provider request');
+  f.connection.disconnect();
+});
+
+test('accepts native gift metadata for an ID outside the bundled catalogue', async () => {
+  const f = fixture();
+  await flush();
+  const gift = { id: 999999999n, type: 1, name: 'Regalo nuevo', diamondCount: 17, image: { urlList: ['https://gifts.example/new.webp'] } };
+  f.client.emit('gift', { gift, repeatCount: 2, repeatEnd: 0 });
+  assert.equal(f.received.Gift, undefined);
+  f.client.emit('gift', { gift, repeatCount: 2, repeatEnd: 1 });
+  assert.equal(f.received.Gift[0].giftName, 'Regalo nuevo');
+  assert.equal(f.received.Gift[0].giftImageUrl, 'https://gifts.example/new.webp');
+  assert.equal(f.received.Gift[0].diamondCount, 17);
+  assert.equal(f.received.Gift[0].giftImageLocalId, undefined);
+  f.connection.disconnect();
+});
+
 test('invalid Euler keys stop retries and never expose upstream credentials', async () => {
   const f = fixture(); await flush();
   f.client.emit('error', { exception: Object.assign(new Error('Unauthorized euler-test'), { statusCode: 401 }) });

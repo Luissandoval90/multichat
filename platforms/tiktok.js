@@ -1,4 +1,8 @@
 // Euler Stream signs new TikTok LIVE connections.
+const { mediaUrl } = require('../src/safe-content');
+const giftCatalog = require('../assets/tiktok-gifts/catalog.json');
+const MAX_GIFT_IMAGES = 1024;
+
 async function createEulerClient(handle, options) {
   const sdk = await import('tiktok-live-connector');
   sdk.SignConfig.cachedInstance = undefined;
@@ -6,7 +10,8 @@ async function createEulerClient(handle, options) {
 }
 function imageUrl(image) {
   if (typeof image === 'string') return image;
-  return image?.urlList?.[0] || image?.url?.[0] || image?.imageUrl || null;
+  const url = typeof image?.url === 'string' ? image.url : image?.url?.[0];
+  return image?.urlList?.[0] || url || image?.imageUrl || null;
 }
 function userFields(user = {}) {
   const badges = [
@@ -52,6 +57,7 @@ function createConnector({ createClient = createEulerClient, setTimeout: schedul
   function connect(username, callbacks = {}, options = {}) {
     const handle = String(username || '').replace(/^@/, '').trim();
     const key = String(options.eulerApiKey || '').trim();
+    const giftImages = new Map();
     let client, timer, attempt = 0, stopped = false, generation = 0;
     const emit = (name, data) => callbacks[name]?.(data);
     const resetViewers = () => emit('onViewers', { platform: 'tiktok', viewers: 0 });
@@ -125,12 +131,25 @@ function createConnector({ createClient = createEulerClient, setTimeout: schedul
         }));
         on('roomUser', event => emit('onViewers', { platform: 'tiktok', viewers: Number(event.total ?? event.viewerCount ?? 0) }));
         on('gift', event => {
-          const gift = event.giftDetails || event.extendedGiftInfo || {};
-          if (Number(gift.giftType ?? event.giftType ?? gift.gift_type) === 1 && !Number(event.repeatEnd)) return;
+          const extended = event.extendedGiftInfo;
+          const gift = event.gift || event.giftDetails || extended || {};
+          const giftId = String(event.giftId || gift.id || gift.giftId || '');
+          const local = Object.hasOwn(giftCatalog, giftId) ? giftCatalog[giftId] : undefined;
+          const receivedImage = [gift.giftImage, gift.image, extended?.image, event.giftImageUrl, event.giftPictureUrl]
+            .map(imageUrl).find(mediaUrl);
+          if (giftId && receivedImage) {
+            giftImages.delete(giftId);
+            giftImages.set(giftId, receivedImage);
+            if (giftImages.size > MAX_GIFT_IMAGES) giftImages.delete(giftImages.keys().next().value);
+          }
+          const giftType = gift.giftType ?? gift.type ?? event.giftType ?? gift.gift_type ?? local?.type;
+          if (Number(giftType) === 1 && !Number(event.repeatEnd)) return;
           emit('onGift', {
-            ...userFields(event.user), giftName: gift.name || gift.giftName || event.giftName || 'Regalo',
-            giftImageUrl: imageUrl(gift.giftImage || gift.image) || event.giftImageUrl || null,
-            diamondCount: Number(gift.diamondCount ?? gift.diamond_count ?? event.diamondCount ?? 0),
+            ...userFields(event.user),
+            giftName: gift.name || gift.giftName || event.giftName || local?.name || 'Regalo',
+            giftImageUrl: receivedImage || giftImages.get(giftId) || null,
+            ...(local?.image ? { giftImageLocalId: giftId } : {}),
+            diamondCount: Number(gift.diamondCount ?? gift.diamond_count ?? event.diamondCount ?? local?.coins ?? 0),
             repeatCount: Number(event.repeatCount || 1),
           });
         });

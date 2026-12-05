@@ -31,7 +31,8 @@ async function prepare() {
   await download(`${voiceBase}/MODEL_CARD`, path.join(assets, 'CLAUDE_MODEL_CARD.txt'));
   await download('https://raw.githubusercontent.com/rhasspy/piper/2023.11.14-2/LICENSE.md', path.join(assets, 'PIPER_LICENSE.txt'));
   await download('https://raw.githubusercontent.com/espeak-ng/espeak-ng/1.51/COPYING', path.join(assets, 'ESPEAK_LICENSE.txt'));
-  await download('https://raw.githubusercontent.com/microsoft/onnxruntime/v1.14.1/LICENSE', path.join(assets, 'ONNXRUNTIME_LICENSE.txt'));
+  // The license is from the official onnxruntime 1.14.1 Windows wheel on PyPI.
+  await fs.copyFile(path.join(__dirname, 'licenses', 'onnxruntime-1.14.1.txt'), path.join(assets, 'ONNXRUNTIME_LICENSE.txt'));
   await download('https://www.apache.org/licenses/LICENSE-2.0.txt', path.join(assets, 'CLAUDE_LICENSE.txt'));
   await fs.copyFile(path.join(root, 'PIPER.md'), path.join(assets, 'NOTICES.txt'));
   console.log('Piper and Claude es_MX are ready.');

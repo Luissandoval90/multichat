@@ -1,5 +1,11 @@
 # MultiChat
 
+Versión 3.1.5: regalos de TikTok con 845 imágenes PNG locales, caída dentro de la fila del chat y valor en monedas.
+
+Los regalos recibidos en TikTok LIVE aparecen en orden de llegada en el chat de MultiChat. La imagen original cae dentro de su fila cuando se carga. La fila muestra quién envió el regalo, su nombre, la cantidad del combo y el total en monedas de TikTok cuando está disponible.
+
+MultiChat incluye 845 imágenes PNG del [catálogo público de regalos](https://www.eulerstream.com/docs/tiktok-gifts-list) del 5 de diciembre de 2026. Busca el regalo por su ID en los archivos instalados. Si un regalo nuevo no figura en el catálogo local, usa la imagen que ya venga con el evento de TikTok. Este proceso no consulta la API de regalos. La conexión al LIVE sigue usando la clave de Euler Stream.
+
 Versión 3.1.4: botón Bloquear para jugar. El bloqueo pasa los clics al juego, desactiva el foco, el arrastre y el cambio de tamaño. Ctrl + Alt + T permite desbloquear desde el juego. El estado se indica en la ventana y se inicia desbloqueado al abrir la aplicación.
 
 Versión 3.1.3: audiencia de Twitch mediante la cuenta autorizada en Música o credenciales de aplicación, con actualización cada 30 segundos. Si no hay datos, aparece un guion y una indicación para conectar Twitch; el total indica cuando está incompleto. Los errores de consulta dejan de mostrarse como cero.

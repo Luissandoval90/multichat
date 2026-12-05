@@ -20,7 +20,7 @@ function iconMarkup(platform) {
   return PLATFORM_ICONS[platform] || '';
 }
 
-function formatGiftData(data) { return window.ChatPresentation.gift(data); }
+function formatGiftData(data) { return window.ChatPresentation.gift(data, { preferLocalImage: true }); }
 
 // Elementos DOM
 const chatContainer = document.getElementById('chat-container');
@@ -1079,7 +1079,6 @@ window.overlayAPI.onJoinMessage((data) => {
   window.ChatPresence.renderJoin(data, chatTools.target, platformTag, addMessageNode);
 });
 
-// Regalos en Español con Imágenes HD y Diamantes
 window.overlayAPI.onGiftMessage((data) => {
   if (window.AudioAlerts && typeof window.AudioAlerts.playGiftSound === 'function') {
     window.AudioAlerts.playGiftSound();
@@ -1087,16 +1086,17 @@ window.overlayAPI.onGiftMessage((data) => {
 
   const giftDetails = formatGiftData(data);
   const repeatMarkup = giftDetails.count > 1 ? `<span class="repeat-badge">x${giftDetails.count}</span>` : '';
-  const diamondMarkup = giftDetails.totalDiamonds > 0 ? `<span class="diamond-badge">💎 ${giftDetails.totalDiamonds}</span>` : giftDetails.amount ? `<span class="amount-badge">${escapeHtml(giftDetails.amount)}</span>` : '';
-
-  const giftImageMarkup = giftDetails.imageUrl
-    ? `<img class="gift-icon" src="${escapeAttr(window.SafeContent.mediaUrl(giftDetails.imageUrl))}" alt="" loading="lazy" referrerpolicy="no-referrer" />`
+  const isTikTok = data.platform === 'tiktok';
+  // TikTok's gift payload calls its per-gift coin price diamondCount.
+  const totalCoins = giftDetails.totalDiamonds;
+  const coinLabel = totalCoins > 0
+    ? `${totalCoins.toLocaleString('es-PE')} ${totalCoins === 1 ? 'moneda' : 'monedas'}`
     : '';
+  const giftValue = isTikTok ? coinLabel : giftDetails.amount;
 
   const div = document.createElement('div');
   div.className = `msg gift platform-${window.SafeContent.platform(data.platform)}`;
   div.innerHTML = `
-    ${giftImageMarkup ? `<div class="gift-preview-box">${giftImageMarkup}</div>` : ''}
     <div class="gift-info">
       <div class="gift-title-row">
         ${platformTag(data.platform)}
@@ -1105,10 +1105,11 @@ window.overlayAPI.onGiftMessage((data) => {
         <span class="gift-name-tag">${escapeHtml(giftDetails.name)}</span>
         ${repeatMarkup}
       </div>
-      ${diamondMarkup ? `<div class="gift-meta-row">${diamondMarkup}</div>` : ''}
+      ${giftValue ? `<div class="gift-meta-row"><span class="${isTikTok ? 'coin-badge' : 'amount-badge'}">${escapeHtml(giftValue)}</span></div>` : ''}
       ${data.comment ? `<div class="gift-comment">${escapeHtml(String(data.comment).slice(0, 1000))}</div>` : ''}
     </div>
   `;
+  window.ChatPresentation.prependGiftPreview(div, giftDetails.imageUrl);
 
   // Botón para fijar regalo destacado
   const pinBtn = document.createElement('button');
@@ -1118,9 +1119,11 @@ window.overlayAPI.onGiftMessage((data) => {
   pinBtn.innerHTML = '📌';
   pinBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    const quantity = giftDetails.count > 1 ? ` x${giftDetails.count}` : '';
+    const value = coinLabel ? ` (${coinLabel})` : '';
     setPinnedMessage({
       ...data,
-      comment: `Envió ${giftDetails.name} ${giftDetails.count > 1 ? 'x' + giftDetails.count : ''} ${giftDetails.totalDiamonds > 0 ? '(💎 ' + giftDetails.totalDiamonds + ')' : ''}`,
+      comment: `Envió ${giftDetails.name}${quantity}${value}`,
     });
   });
   div.appendChild(pinBtn);

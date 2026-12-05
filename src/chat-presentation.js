@@ -51,11 +51,30 @@
       return badge.imageUrl ? `<span class="native-badge-wrap" title="${label}"><img class="user-badge native-badge" src="${safe.escape(badge.imageUrl)}" alt="${label}" loading="lazy" referrerpolicy="no-referrer" />${badge.text ? `<span class="badge-caption">${safe.escape(badge.text)}</span>` : ''}</span>` : `<span class="user-badge role-${badge.role}" role="img" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${definitions[badge.role][1]}"/></svg></span>`;
     }).join('');
   }
-  function gift(data) {
+  function gift(data, { preferLocalImage = false } = {}) {
     const count = Math.max(1, Math.min(1000000, Math.floor(Number(data.repeatCount) || 1)));
     const diamonds = data.platform === 'tiktok' ? Math.max(0, Number(data.diamondCount) || 0) : 0;
-    return { name: String(data.giftName || 'Regalo').slice(0, 200), imageUrl: safe.mediaUrl(data.giftImageUrl), count, totalDiamonds: Math.min(diamonds * count, Number.MAX_SAFE_INTEGER), amount: String(data.amount || '').slice(0, 80) };
+    const localId = data.giftImageLocalId;
+    const imageUrl = preferLocalImage && data.platform === 'tiktok' && typeof localId === 'string' && /^[1-9]\d{0,19}$/.test(localId)
+      ? `assets/tiktok-gifts/${localId}.png`
+      : safe.mediaUrl(data.giftImageUrl);
+    return { name: String(data.giftName || 'Regalo').slice(0, 200), imageUrl, count, totalDiamonds: Math.min(diamonds * count, Number.MAX_SAFE_INTEGER), amount: String(data.amount || '').slice(0, 80) };
   }
-  const api = { ConnectionTransitions, badges, badgeMarkup, gift };
+  function prependGiftPreview(row, imageUrl) {
+    if (!imageUrl) return;
+    const doc = row.ownerDocument;
+    const preview = doc.createElement('div');
+    preview.className = 'gift-preview-box';
+    const image = doc.createElement('img');
+    image.className = 'gift-icon';
+    image.alt = '';
+    image.referrerPolicy = 'no-referrer';
+    image.addEventListener('load', () => image.classList.add('gift-icon-loaded'), { once: true });
+    image.addEventListener('error', () => preview.remove(), { once: true });
+    image.src = imageUrl;
+    preview.append(image);
+    row.prepend(preview);
+  }
+  const api = { ConnectionTransitions, badges, badgeMarkup, gift, prependGiftPreview };
   if (typeof module !== 'undefined') module.exports = api; else root.ChatPresentation = api;
 })(typeof window !== 'undefined' ? window : globalThis);
